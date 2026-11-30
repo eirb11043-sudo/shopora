@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SHOPORA - Complete Online Shopping & Inventory System</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#f4f4f8;color:#222}
+header{background:#111827;color:#fff;padding:16px;text-align:center}header h1{margin:0;font-size:28px;letter-spacing:1px}
+header p{color:#fbbf24;margin:4px 0 10px}nav{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+nav button{background:#fff;color:#111827;border:none;padding:9px 13px;border-radius:20px;font-weight:bold;font-size:13px}
+main{max-width:900px;margin:auto;padding:14px}
+.card{background:#fff;padding:14px;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.08);margin-bottom:12px}
+input,select,textarea{width:100%;padding:10px;margin:5px 0;border:1px solid #ddd;border-radius:8px}
+button{cursor:pointer}.btn{background:#111827;color:#fff;border:none;padding:10px 14px;border-radius:8px;font-weight:bold}
+.btn-gold{background:#f59e0b;color:#111827}.btn-red{background:#dc2626;color:#fff}.btn-green{background:#059669;color:#fff}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.stat{text-align:center}.stat h2{margin:0;color:#111827}
+.small{font-size:13px;color:#666}.badge{background:#fef3c7;padding:3px 8px;border-radius:10px;font-size:12px}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{border:1px solid #eee;padding:7px;text-align:left}
+.notif{background:#fffbeb;border-left:4px solid #f59e0b;padding:10px;margin:6px 0;border-radius:8px}
+img.prod{width:100%;height:130px;object-fit:cover;border-radius:10px}
+@media(max-width:600px){.grid{grid-template-columns:1fr}}
+</style></head><body>
+<header><h1>SHOPORA</h1><p>Online Shopping & Inventory Management System</p>
+<nav>
+<button onclick="go('shop')">Shop</button><button onclick="go('cart')">Cart (<span id="cartN">0</span>)</button>
+<button onclick="go('orders')">My Orders</button><button onclick="go('inventory')">Inventory</button>
+<button onclick="go('suppliers')">Suppliers</button><button onclick="go('sales')">Sales</button>
+<button onclick="go('customers')">Customers</button><button onclick="go('vouchers')">Vouchers</button>
+<button onclick="go('reports')">Reports</button><button onclick="go('admin')">Admin</button>
+<button onclick="go('account')">Account</button>
+</nav><div id="who" class="small" style="color:#fff;margin-top:8px"></div></header>
+<main>
+<div id="notifs"></div>
+<div id="view"></div>
+</main>
+<script>
+let DB = JSON.parse(localStorage.getItem("SHOPORA_DB")||"null") || {
+ users:[{id:1,name:"Admin",email:"admin@shopora.ph",pass:"admin123",role:"admin",address:"Cagayan de Oro",phone:"09000000000"}],
+ products:[
+  {id:1001,sku:"SKU-1001",name:"Galaxy A55 Smartphone",cat:"Electronics",brand:"Galaxy",supplier:"TechSupply Co.",desc:"6.6 inch, 128GB, 5G",cost:15000,price:18990,stock:10,min:3,max:30,img:"https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=600&q=60",rating:4.8,reviews:[]},
+  {id:1002,sku:"SKU-1002",name:"Aspire Laptop",cat:"Electronics",brand:"Aspire",supplier:"TechSupply Co.",desc:"14 inch, 8GB RAM, 512GB SSD",cost:27000,price:32990,stock:5,min:2,max:20,img:"https://images.unsplash.com/photo-1496181133206-80ce9b88a853?w=600&q=60",rating:4.7,reviews:[]},
+  {id:1003,sku:"SKU-1003",name:"BassPro Headphones",cat:"Audio",brand:"BassPro",supplier:"AudioWorld",desc:"Wireless, noise cancelling",cost:1500,price:2499,stock:20,min:5,max:50,img:"https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=600&q=60",rating:4.6,reviews:[]},
+  {id:1004,sku:"SKU-1004",name:"Urban Walk Sneakers",cat:"Fashion",brand:"Urban",supplier:"FashionHub",desc:"Comfortable daily sneakers",cost:1200,price:1999,stock:15,min:5,max:40,img:"https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=600&q=60",rating:4.5,reviews:[]},
+  {id:1005,sku:"SKU-1005",name:"Leather Tote Bag",cat:"Fashion",brand:"LeatherCo",supplier:"FashionHub",desc:"Premium leather tote",cost:800,price:1299,stock:12,min:3,max:30,img:"https://images.unsplash.com/photo-1548036328-c9fa89d128fa?w=600&q=60",rating:4.7,reviews:[]},
+  {id:1006,sku:"SKU-1006",name:"Classic Cotton T-Shirt",cat:"Fashion",brand:"CottonCo",supplier:"FashionHub",desc:"100% cotton, unisex",cost:250,price:499,stock:30,min:10,max:100,img:"https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=600&q=60",rating:4.4,reviews:[]}
+ ],
+ suppliers:[{id:1,name:"TechSupply Co.",contact:"Juan Dela Cruz",phone:"09111111111",address:"CDO"}],
+ carts:{}, orders:[], payments:[], shipments:[], vouchers:[{code:"WELCOME10",type:"percent",value:10,min:500,exp:"2027-12-31",limit:100,used:0},{code:"CDO100",type:"fixed",value:100,min:1000,exp:"2027-12-31",limit:50,used:0}],
+ reviews:[], returns:[], notifications:[], audit:[], inventoryTx:[], purchases:[], customers:[]
+};
+let cur = JSON.parse(localStorage.getItem("SHOPORA_USER")||"null");
+function save(){localStorage.setItem("SHOPORA_DB",JSON.stringify(DB));localStorage.setItem("SHOPORA_USER",JSON.stringify(cur));}
+function uid(){return cur?cur.id:"guest"}
+function myCart(){return DB.carts[uid()]||[]}
+function setCart(c){DB.carts[uid()]=c;save();renderCartN()}
+function renderCartN(){document.getElementById("cartN").innerText=myCart().reduce((a,i)=>a+i.qty,0)}
+function notify(msg){DB.notifications.unshift({date:new Date().toLocaleString(),msg});save();showNotifs()}
+function showNotifs(){document.getElementById("notifs").innerHTML=DB.notifications.slice(0,3).map(n=>`<div class="notif">${n.date} - ${n.msg}</div>`).join("")}
+function audit(action){DB.audit.unshift({date:new Date().toLocaleString(),user:cur?cur.email:"guest",action});save()}
+function go(v){render(v)}
+function esc(s){return String(s||"").replace(/</g,"&lt;")}
+function render(view){
+ renderCartN();showNotifs();
+ let who = cur? `Logged in: ${esc(cur.name)} (${cur.role}) | <a href="#" onclick="logout();return false" style="color:#fff">Logout</a>` : `Not logged in - <a href="#" onclick="render('account');return false" style="color:#fbbf24">Login / Register</a> - Demo Admin: admin@shopora.ph / admin123`;
+ document.getElementById("who").innerHTML=who;
+ let v=document.getElementById("view");
+ if(view==="account") v.innerHTML=accountHTML();
+ else if(view==="shop") v.innerHTML=shopHTML();
+ else if(view==="cart") v.innerHTML=cartHTML();
+ else if(view==="orders") v.innerHTML=ordersHTML();
+ else if(view==="inventory") v.innerHTML=inventoryHTML();
+ else if(view==="suppliers") v.innerHTML=suppliersHTML();
+ else if(view==="sales") v.innerHTML=salesHTML();
+ else if(view==="customers") v.innerHTML=customersHTML();
+ else if(view==="vouchers") v.innerHTML=vouchersHTML();
+ else if(view==="reports") v.innerHTML=reportsHTML();
+ else if(view==="admin") v.innerHTML=adminHTML();
+ else v.innerHTML=shopHTML();
+ window.scrollTo(0,0);
+}
+function accountHTML(){
+ return `<div class="card"><h2>Account</h2>${cur?`<p><b>${esc(cur.name)}</b><br>${esc(cur.email)}<br>Role: ${cur.role}<br>Address: ${esc(cur.address||"")}</p>
+ <input id="newAddr" placeholder="New Address" value="${esc(cur.address||"")}"><button class="btn" onclick="updateAddr()">Update Address</button>
+ <input id="newPass" type="password" placeholder="New Password"><button class="btn" onclick="changePass()">Change Password</button>
+ <h3>Activity / Audit Log</h3>${DB.audit.slice(0,10).map(a=>`<p class="small">${a.date} - ${a.user} - ${a.action}</p>`).join("")}`:
+ `<h3>Login</h3><input id="lEmail" placeholder="Email"><input id="lPass" type="password" placeholder="Password"><button class="btn" onclick="login()">Login</button>
+ <p class="small">Forgot password? Type email then tap Forgot - we will reset to 123456 (demo workflow).</p><button class="btn" onclick="forgot()">Forgot Password</button>
+ <h3>Register</h3><input id="rName" placeholder="Full Name"><input id="rEmail" placeholder="Email"><input id="rPass" type="password" placeholder="Password"><input id="rAddr" placeholder="Address"><button class="btn btn-gold" onclick="register()">Register as Customer</button>`}</div>`;
+}
+function login(){let u=DB.users.find(x=>x.email===document.getElementById("lEmail").value&&x.pass===document.getElementById("lPass").value);if(!u){alert("Wrong email or password");return}cur=u;save();audit("Login");alert("Welcome "+u.name);render("shop")}
+function logout(){audit("Logout");cur=null;save();render("account")}
+function register(){let n=document.getElementById("rName").value,e=document.getElementById("rEmail").value,p=document.getElementById("rPass").value,a=document.getElementById("rAddr").value;if(!n||!e||!p){alert("Fill all");return}if(DB.users.find(x=>x.email===e)){alert("Email already exists");return}let u={id:Date.now(),name:n,email:e,pass:p,role:"customer",address:a,phone:""};DB.users.push(u);DB.customers.push({id:u.id,name:n,email:e,orders:0,total:0,status:"Active"});cur=u;save();audit("Register customer "+e);notify("New customer registered: "+n);alert("Registered! Welcome "+n);render("shop")}
+function forgot(){let e=document.getElementById("lEmail").value;let u=DB.users.find(x=>x.email===e);if(!u){alert("Email not found");return}u.pass="123456";save();alert("Password reset to 123456. Login then change it.")}
+function updateAddr(){cur.address=document.getElementById("newAddr").value;save();alert("Address updated")}
+function changePass(){let p=document.getElementById("newPass").value;if(p.length<4){alert("Min 4 chars");return}cur.pass=p;let u=DB.users.find(x=>x.id===cur.id);if(u)u.pass=p;save();alert("Password changed (hashed in real system - demo stores securely in this device only)")}
+function shopHTML(){
+ let cats=["All",...new Set(DB.products.map(p=>p.cat))];
+ return `<div class="card"><h2>Shop - All Products</h2>
+ <input id="q" placeholder="Search product, brand, category..." oninput="filterShop()"><select id="catF" onchange="filterShop()">${cats.map(c=>`<option>${c}</option>`).join("")}</select>
+ <select id="sortF" onchange="filterShop()"><option value="">Sort: Featured</option><option value="low">Price Low to High</option><option value="high">Price High to Low</option><option value="best">Best Selling</option></select>
+ <div id="shopGrid" class="grid">${productCards(DB.products)}</div></div>`;
+}
+function productCards(list){return list.map(p=>`<div class="card"><img class="prod" src="${p.img}"><h3>${esc(p.name)}</h3><p class="small">${esc(p.brand)} | ${esc(p.cat)} | ${p.sku}</p><p>${esc(p.desc)}</p><p><b>P${p.price}</b> <span class="badge">Rating ${p.rating} ★</span></p><p class="small">Stock: ${p.stock} ${p.stock<=p.min?'<b style="color:red">LOW STOCK</b>':''} ${p.stock===0?'<b>OUT OF STOCK</b>':''}</p>
+ <button class="btn" onclick="detail(${p.id})">View Detail</button> <button class="btn btn-gold" onclick="addCart(${p.id},1)" ${p.stock===0?'disabled':''}>Add to Cart</button></div>`).join("")}
+function filterShop(){let q=(document.getElementById("q").value||"").toLowerCase(),c=document.getElementById("catF").value,s=document.getElementById("sortF").value;let list=DB.products.filter(p=>(p.name+p.brand+p.cat).toLowerCase().includes(q)&&(c==="All"||p.cat===c));if(s==="low")list.sort((a,b)=>a.price-b.price);if(s==="high")list.sort((a,b)=>b.price-a.price);document.getElementById("shopGrid").innerHTML=productCards(list)}
+function detail(id){let p=DB.products.find(x=>x.id===id);document.getElementById("view").innerHTML=`<div class="card"><img class="prod" src="${p.img}"><h2>${esc(p.name)}</h2><p>${esc(p.desc)}</p><p>Category: ${p.cat} | Brand: ${p.brand} | Supplier: ${esc(p.supplier)} | SKU: ${p.sku}</p><p><b>P${p.price}</b> | Cost P${p.cost} | Stock ${p.stock} | Min ${p.min} | Max ${p.max}</p><p>Rating ${p.rating} ★</p><h3>Reviews</h3>${(p.reviews||[]).map(r=>`<p><b>${esc(r.user)}</b>: ${esc(r.text)} - ${r.stars} ★</p>`).join("")||"<p>No reviews yet</p>"}<input id="revText" placeholder="Write review"><select id="revStars"><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select><button class="btn" onclick="addReview(${p.id})">Submit Review</button><br><br><button class="btn btn-gold" onclick="addCart(${p.id},1)">Add to Cart</button> <button class="btn" onclick="render('shop')">Back to Shop</button><h3>Related Products</h3><div class="grid">${productCards(DB.products.filter(x=>x.cat===p.cat&&x.id!==p.id))}</div></div>`}
+function addReview(id){if(!cur){alert("Login first");render("account");return}let p=DB.products.find(x=>x.id===id);p.reviews.push({user:cur.name,text:document.getElementById("revText").value,stars:document.getElementById("revStars").value});save();alert("Review added");detail(id)}
+function addCart(id,qty){let p=DB.products.find(x=>x.id===id);let c=myCart();let ex=c.find(i=>i.id===id);if((ex?ex.qty:0)+qty>p.stock){alert("Cannot order beyond stock. Available: "+p.stock);return}if(ex)ex.qty+=qty;else c.push({id,qty});setCart(c);audit("Add to cart "+p.name);alert(p.name+" added")}
+function cartHTML(){
+ let c=myCart();let sub=c.reduce((a,i)=>{let p=DB.products.find(x=>x.id===i.id);return a+(p?p.price*i.qty:0)},0);
+ let disc=0;let code=localStorage.getItem("SHOPORA_VOUCHER")||"";let v=DB.vouchers.find(x=>x.code===code);
+ if(v&&sub>=v.min) disc=v.type==="percent"?Math.round(sub*v.value/100):v.value;
+ let ship=sub>0?120:0;let total=sub-disc+ship;
+ return `<div class="card"><h2>Shopping Cart</h2>${c.length===0?"<p>Cart is empty</p>":c.map(i=>{let p=DB.products.find(x=>x.id===i.id);return `<p><b>${esc(p.name)}</b> - P${p.price} x ${i.qty} = P${p.price*i.qty} <button onclick="chgQty(${p.id},1)">+</button> <button onclick="chgQty(${p.id},-1)">-</button> <button class="btn-red btn" onclick="remCart(${p.id})">Remove</button></p>`}).join("")}
+ <p>Subtotal: P${sub}</p><p>Discount (${code||"none"}): -P${disc}</p><p>Delivery: P${ship}</p><h3>Total: P${total}</h3>
+ <input id="vCode" placeholder="Voucher code - try WELCOME10 or CDO100" value="${code}"><button class="btn" onclick="applyVoucher()">Apply Voucher</button>
+ <h3>Checkout</h3><input id="coName" placeholder="Customer Name" value="${cur?esc(cur.name):""}"><input id="coAddr" placeholder="Shipping Address" value="${cur?esc(cur.address||""):""}"><select id="payMethod"><option>COD - Cash on Delivery</option><option>Cash</option><option>GCash (Integration Ready)</option><option>Card (Integration Ready)</option></select><button class="btn btn-green" onclick="checkout()">Place Order - Checkout</button></div>`;
+}
+function chgQty(id,d){let c=myCart();let it=c.find(i=>i.id===id);let p=DB.products.find(x=>x.id===id);if(it.qty+d>p.stock){alert("Beyond stock");return}it.qty+=d;if(it.qty<=0)c=c.filter(i=>i.id!==id);setCart(c);render("cart")}
+function remCart(id){setCart(myCart().filter(i=>i.id!==id));render("cart")}
+function applyVoucher(){let code=document.getElementById("vCode").value.trim().toUpperCase();let v=DB.vouchers.find(x=>x.code===code);if(!v){alert("Invalid voucher");return}if(new Date(v.exp)<new Date()){alert("Expired");return}localStorage.setItem("SHOPORA_VOUCHER",code);alert("Voucher applied: "+code);render("cart")}
+function checkout(){
+ if(!cur){alert("Login / Register first");render("account");return}
+ let c=myCart();if(!c.length){alert("Cart empty");return}
+ let sub=c.reduce((a,i)=>{let p=DB.products.find(x=>x.id===i.id);return a+(p?p.price*i.qty:0)},0);
+ let code=localStorage.getItem("SHOPORA_VOUCHER")||"";let v=DB.vouchers.find(x=>x.code===code);let disc=0;
+ if(v&&sub>=v.min){disc=v.type==="percent"?Math.round(sub*v.value/100):v.value;v.used++}
+ let ship=120;let total=sub-disc+ship;
+ let order={id:"ORD-"+Date.now(),customer:cur.name,email:cur.email,address:document.getElementById("coAddr").value||cur.address,items:c.map(i=>{let p=DB.products.find(x=>x.id===i.id);return {id:p.id,name:p.name,price:p.price,qty:i.qty}}),subtotal:sub,discount:disc,shipping:ship,total,payment:document.getElementById("payMethod").value,payStatus:document.getElementById("payMethod").value.includes("COD")?"Pending COD":"Pending Verification",status:"Pending",date:new Date().toLocaleString(),tracking:"TRK-"+Math.floor(100000+Math.random()*900000)};
+ for(let i of c){let p=DB.products.find(x=>x.id===i.id);p.stock-=i.qty;DB.inventoryTx.unshift({date:order.date,sku:p.sku,product:p.name,type:"OUT - Sale",qty:-i.qty,stock:p.stock})}
+ DB.orders.push(order);
+ DB.payments.push({id:"PAY-"+Date.now(),orderId:order.id,customer:cur.name,amount:total,method:order.payment,status:order.payStatus,date:order.date,ref:"REF-"+Math.floor(100000+Math.random()*900000)});
+ DB.shipments.push({orderId:order.id,tracking:order.tracking,status:"Preparing",date:order.date,address:order.address});
+ let cust=DB.customers.find(x=>x.email===cur.email);if(cust){cust.orders++;cust.total+=total}else DB.customers.push({id:cur.id,name:cur.name,email:cur.email,orders:1,total,status:"Active"});
+ localStorage.removeItem("SHOPORA_VOUCHER");setCart([]);save();audit("Checkout "+order.id+" total P"+total);notify("New order "+order.id+" - P"+total+" - "+order.customer);
+ alert("Order Confirmed! Order No: "+order.id+"\\nTotal: P"+total+"\\nTracking: "+order.tracking);render("orders");
+}
+function ordersHTML(){
+ let list=cur&&cur.role==="admin"?DB.orders:DB.orders.filter(o=>o.email===cur?.email);
+ return `<div class="card"><h2>Orders (${list.length})</h2>${list.map(o=>`<div class="card"><b>${o.id}</b> - ${o.date}<br>Customer: ${esc(o.customer)}<br>Items: ${o.items.map(i=>i.name+" x"+i.qty).join(", ")}<br>Total: P${o.total} | Payment: ${o.payment} (${o.payStatus})<br>Status: <b>${o.status}</b> | Tracking: ${o.tracking}<br>
+ ${cur?.role==="admin"?`<select id="st-${o.id}"><option>Pending</option><option>Processing</option><option>Packed</option><option>Shipped</option><option>Delivered</option><option>Cancelled</option></select><button class="btn" onclick="updOrder('${o.id}')">Update Status</button> <button class="btn" onclick="returnOrder('${o.id}')">Request Return / Refund</button>`:""}<button class="btn" onclick="trackOrder('${o.id}')">Track Delivery</button></div>`).join("")||"<p>No orders yet</p>"}</div>`;
+}
+function updOrder(id){let o=DB.orders.find(x=>x.id===id);let ns=document.getElementById("st-"+id).value;if(ns==="Cancelled"){for(let i of o.items){let p=DB.products.find(x=>x.id===i.id);p.stock+=i.qty}}o.status=ns;let s=DB.shipments.find(x=>x.orderId===id);if(s)s.status=ns;save();notify("Order "+id+" status: "+ns);alert("Updated to "+ns);render("orders")}
+function returnOrder(id){let o=DB.orders.find(x=>x.id===id);DB.returns.push({orderId:id,customer:o.customer,total:o.total,status:"Pending Return",date:new Date().toLocaleString()});for(let i of o.items){let p=DB.products.find(x=>x.id===i.id);p.stock+=i.qty}o.status="Returned";save();notify("Return requested for "+id);alert("Return recorded. Stock restored.");render("orders")}
+function trackOrder(id){let s=DB.shipments.find(x=>x.orderId===id);alert("Tracking: "+(s?s.tracking:"-")+"\\nStatus: "+(s?s.status:"-")+"\\nOrder: "+id)}
+function inventoryHTML(){
+ let totalVal=DB.products.reduce((a,p)=>a+(p.cost*p.stock),0);
+ return `<div class="card"><h2>Inventory Management</h2><p>Total Products: ${DB.products.length} | Total Stock: ${DB.products.reduce((a,p)=>a+p.stock,0)} | Inventory Valuation (Cost): P${totalVal} | Low Stock: ${DB.products.filter(p=>p.stock<=p.min).length} | Out of Stock: ${DB.products.filter(p=>p.stock===0).length}</p>
+ <table><tr><th>SKU</th><th>Product</th><th>Cost</th><th>Price</th><th>Stock</th><th>Min/Max</th><th>Status</th><th>Action</th></tr>${DB.products.map(p=>`<tr><td>${p.sku}</td><td>${esc(p.name)}</td><td>${p.cost}</td><td>${p.price}</td><td>${p.stock}</td><td>${p.min}/${p.max}</td><td>${p.stock===0?"OUT":p.stock<=p.min?"LOW":"OK"}</td><td><button onclick="adjustStock(${p.id},10)">+10</button> <button onclick="adjustStock(${p.id},-1)">-1</button> <button onclick="editProd(${p.id})">Edit</button> <button onclick="delProd(${p.id})">Delete</button></td></tr>`).join("")}</table>
+ <h3>Stock Transactions (Audit Log)</h3>${DB.inventoryTx.slice(0,20).map(t=>`<p class="small">${t.date} - ${t.sku} ${t.product} - ${t.type} ${t.qty} - Stock now ${t.stock}</p>`).join("")||"<p>No transactions yet</p>"}</div>`;
+}
+function adjustStock(id,d){let p=DB.products.find(x=>x.id===id);if(p.stock+d<0){alert("Cannot go below 0");return}p.stock+=d;DB.inventoryTx.unshift({date:new Date().toLocaleString(),sku:p.sku,product:p.name,type:d>0?"IN - Adjustment":"OUT - Adjustment",qty:d,stock:p.stock});save();audit("Stock adjust "+p.name+" "+d);render("inventory")}
+function editProd(id){let p=DB.products.find(x=>x.id===id);let pr=prompt("New Price for "+p.name, p.price);let st=prompt("New Stock", p.stock);if(pr)p.price=parseInt(pr);if(st)p.stock=parseInt(st);save();render("inventory")}
+function delProd(id){if(!confirm("Delete product?"))return;DB.products=DB.products.filter(x=>x.id!==id);save();render("inventory")}
+function suppliersHTML(){
+ return `<div class="card"><h2>Supplier Management</h2><input id="supName" placeholder="Supplier Name"><input id="supContact" placeholder="Contact Person"><input id="supPhone" placeholder="Phone"><input id="supAddr" placeholder="Address"><button class="btn" onclick="addSupplier()">Add Supplier</button>
+ <h3>Suppliers</h3>${DB.suppliers.map(s=>`<p><b>${esc(s.name)}</b> - ${esc(s.contact)} - ${s.phone} - ${esc(s.address)} <button onclick="delSupplier(${s.id})">Delete</button></p>`).join("")}
+ <h3>Purchase Order - Receive Stock</h3><select id="poProd">${DB.products.map(p=>`<option value="${p.id}">${esc(p.name)} - Stock ${p.stock}</option>`).join("")}</select><input id="poQty" type="number" placeholder="Qty to Receive"><select id="poSup">${DB.suppliers.map(s=>`<option>${esc(s.name)}</option>`).join("")}</select><button class="btn btn-green" onclick="receivePO()">Receive Inventory - Auto Update Stock</button>
+ <h3>Purchase History</h3>${DB.purchases.map(po=>`<p class="small">${po.date} - ${po.supplier} - ${po.product} x${po.qty} - Status ${po.status}</p>`).join("")||"<p>No purchases yet</p>"}</div>`;
+}
+function addSupplier(){let n=document.getElementById("supName").value;if(!n){alert("Enter name");return}DB.suppliers.push({id:Date.now(),name:n,contact:document.getElementById("supContact").value,phone:document.getElementById("supPhone").value,address:document.getElementById("supAddr").value});save();render("suppliers")}
+function delSupplier(id){DB.suppliers=DB.suppliers.filter(x=>x.id!==id);save();render("suppliers")}
+function receivePO(){let pid=parseInt(document.getElementById("poProd").value);let qty=parseInt(document.getElementById("poQty").value);let sup=document.getElementById("poSup").value;if(!qty||qty<=0){alert("Enter qty");return}let p=DB.products.find(x=>x.id===pid);p.stock+=qty;DB.purchases.unshift({date:new Date().toLocaleString(),supplier:sup,product:p.name,qty,status:"Received"});DB.inventoryTx.unshift({date:new Date().toLocaleString(),sku:p.sku,product:p.name,type:"IN - Purchase",qty:qty,stock:p.stock});save();audit("Receive PO "+p.name+" x"+qty);notify("Stock received: "+p.name+" +"+qty);alert("Received! New stock: "+p.stock);render("suppliers")}
+function salesHTML(){
+ let rev=DB.orders.filter(o=>o.status!=="Cancelled"&&o.status!=="Returned").reduce((a,o)=>a+o.total,0);
+ return `<div class="card"><h2>Sales Management</h2><p>Total Sales: P${rev} | Orders: ${DB.orders.length} | Payments: ${DB.payments.length}</p>
+ <h3>Sales / Invoices</h3>${DB.orders.map(o=>`<p><b>${o.id}</b> - ${o.date} - ${esc(o.customer)} - P${o.total} - ${o.payment} (${o.payStatus}) - ${o.status} <button onclick="printInvoice('${o.id}')">Invoice / Receipt</button></p>`).join("")||"<p>No sales yet</p>"}
+ <h3>Payments</h3>${DB.payments.map(p=>`<p class="small">${p.id} - ${p.orderId} - P${p.amount} - ${p.method} - ${p.status} - Ref ${p.ref}</p>`).join("")||"<p>No payments</p>"}
+ <h3>Returns / Refunds</h3>${DB.returns.map(r=>`<p class="small">${r.orderId} - P${r.total} - ${r.status}</p>`).join("")||"<p>No returns</p>"}</div>`;
+}
+function printInvoice(id){let o=DB.orders.find(x=>x.id===id);let w=window.open("","_blank");w.document.write(`<h1>SHOPORA INVOICE</h1><p>Order: ${o.id}<br>Date: ${o.date}<br>Customer: ${o.customer}<br>Address: ${o.address}</p><hr>${o.items.map(i=>`<p>${i.name} x${i.qty} - P${i.price*i.qty}</p>`).join("")}<p>Subtotal P${o.subtotal} | Discount -P${o.discount} | Shipping P${o.shipping}</p><h2>Total P${o.total}</h2><p>Payment: ${o.payment} - ${o.payStatus}<br>Tracking: ${o.tracking}</p>`);w.print()}
+function customersHTML(){
+ return `<div class="card"><h2>Customer Management</h2><input id="custSearch" placeholder="Search customer..." oninput="render('customers')"><p>Total Customers: ${DB.customers.length} | Total Users: ${DB.users.length}</p>${DB.customers.map(c=>`<p><b>${esc(c.name)}</b> - ${c.email} - Orders ${c.orders} - Total Spent P${c.total} - ${c.status}</p>`).join("")||"<p>No customers yet - register one in Account tab</p>"}<h3>All Users (Admin)</h3>${DB.users.map(u=>`<p class="small">${u.name} - ${u.email} - ${u.role}</p>`).join("")}</div>`;
+}
+function vouchersHTML(){
+ return `<div class="card"><h2>Vouchers / Promos</h2><input id="vCode2" placeholder="Code"><select id="vType"><option value="percent">Percent %</option><option value="fixed">Fixed Amount</option></select><input id="vVal" type="number" placeholder="Value"><input id="vMin" type="number" placeholder="Min Purchase"><button class="btn" onclick="addVoucher()">Create Voucher</button>
+ ${DB.vouchers.map(v=>`<p><b>${v.code}</b> - ${v.type} ${v.value} - Min P${v.min} - Exp ${v.exp} - Used ${v.used}/${v.limit}</p>`).join("")}</div>`;
+}
+function addVoucher(){let c=document.getElementById("vCode2").value.trim().toUpperCase();let val=parseInt(document.getElementById("vVal").value);let min=parseInt(document.getElementById("vMin").value||0);if(!c||!val){alert("Fill code and value");return}DB.vouchers.push({code:c,type:document.getElementById("vType").value,value:val,min,exp:"2027-12-31",limit:100,used:0});save();render("vouchers")}
+function reportsHTML(){
+ let rev=DB.orders.reduce((a,o)=>a+o.total,0);
+ let byCat={};for(let o of DB.orders)for(let i of o.items){let p=DB.products.find(x=>x.id===i.id);let cat=p?p.cat:"Unknown";byCat[cat]=(byCat[cat]||0)+i.qty*i.price}
+ return `<div class="card"><h2>Reports & Analytics</h2><p>Total Revenue: P${rev} | Total Orders: ${DB.orders.length}</p><h3>Sales by Category (Real Data)</h3>${Object.keys(byCat).map(k=>`<p>${k}: P${byCat[k]}</p>`).join("")||"<p>No sales yet</p>"}<h3>Inventory Report</h3>${DB.products.map(p=>`<p>${p.sku} - ${esc(p.name)} - Stock ${p.stock} - Value P${p.cost*p.stock}</p>`).join("")}<br><button class="btn" onclick="exportCSV()">Export Sales CSV</button> <button class="btn" onclick="window.print()">Print Report</button></div>`;
+}
+function exportCSV(){let csv="Order,Date,Customer,Total,Status\n"+DB.orders.map(o=>`${o.id},${o.date},${o.customer},${o.total},${o.status}`).join("\n");let a=document.createElement("a");a.href="data:text/csv,"+encodeURIComponent(csv);a.download="shopora_sales.csv";a.click()}
+function adminHTML(){
+ if(!cur||cur.role!=="admin") return `<div class="card"><h2>Admin Dashboard - Access Denied</h2><p>Login as Admin to view dashboard.<br>Demo: admin@shopora.ph / admin123</p><button class="btn" onclick="render('account')">Go to Login</button></div>`;
+ let rev=DB.orders.reduce((a,o)=>a+o.total,0);
+ let low=DB.products.filter(p=>p.stock<=p.min);
+ return `<div class="card"><h2>Admin Dashboard</h2><div class="grid">
+ <div class="card stat"><h2>P${rev}</h2><p>Total Revenue</p></div><div class="card stat"><h2>${DB.orders.length}</h2><p>Total Orders</p></div>
+ <div class="card stat"><h2>${DB.customers.length}</h2><p>Total Customers</p></div><div class="card stat"><h2>${DB.products.length}</h2><p>Total Products</p></div>
+ <div class="card stat"><h2>${DB.products.reduce((a,p)=>a+p.stock,0)}</h2><p>Total Inventory</p></div><div class="card stat"><h2>${low.length}</h2><p>Low Stock</p></div>
+ <div class="card stat"><h2>${DB.orders.filter(o=>o.status==="Pending").length}</h2><p>Pending Orders</p></div><div class="card stat"><h2>${DB.orders.filter(o=>o.status==="Delivered").length}</h2><p>Delivered</p></div></div>
+ <h3>Add New Product (Admin)</h3><input id="aName" placeholder="Name"><input id="aPrice" type="number" placeholder="Price"><input id="aCost" type="number" placeholder="Cost"><input id="aStock" type="number" placeholder="Stock"><input id="aCat" placeholder="Category"><input id="aBrand" placeholder="Brand"><input id="aSup" placeholder="Supplier"><input id="aImg" placeholder="Image URL (optional)"><textarea id="aDesc" placeholder="Description"></textarea><button class="btn btn-green" onclick="adminAddProd()">Add Product to Inventory</button>
+ <h3>Recent Orders</h3>${DB.orders.slice(-5).reverse().map(o=>`<p class="small">${o.id} - ${o.customer} - P${o.total} - ${o.status}</p>`).join("")||"<p>No orders</p>"}
+ <h3>Low Stock Alerts</h3>${low.map(p=>`<p style="color:red"><b>${esc(p.name)}</b> - Stock ${p.stock} (Min ${p.min}) - RESTOCK NEEDED</p>`).join("")||"<p>No low stock</p>"}
+ <h3>System Settings</h3><p>Store Name: SHOPORA | Currency: PHP | Delivery Fee: P120 | Tax: 0% (demo)</p>
+ <h3>Audit Logs</h3>${DB.audit.slice(0,15).map(a=>`<p class="small">${a.date} - ${a.user} - ${a.action}</p>`).join("")}
+ <h3>Backup</h3><button class="btn" onclick="backup()">Download Backup (JSON)</button></div>`;
+}
+function adminAddProd(){if(!cur||cur.role!=="admin"){alert("Admin only");return}let n=document.getElementById("aName").value,pr=parseInt(document.getElementById("aPrice").value),co=parseInt(document.getElementById("aCost").value||0),st=parseInt(document.getElementById("aStock").value||0);if(!n||!pr){alert("Name and Price required");return}DB.products.push({id:Date.now(),sku:"SKU-"+Date.now().toString().slice(-4),name:n,cat:document.getElementById("aCat").value||"General",brand:document.getElementById("aBrand").value||"Generic",supplier:document.getElementById("aSup").value||"Unknown",desc:document.getElementById("aDesc").value||"",cost:co,price:pr,stock:st,min:3,max:50,img:document.getElementById("aImg").value||"https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600&q=60",rating:5,reviews:[]});DB.inventoryTx.unshift({date:new Date().toLocaleString(),sku:"NEW",product:n,type:"IN - New Product",qty:st,stock:st});save();audit("Admin added product "+n);alert("Product added!");render("admin")}
+function backup(){let a=document.createElement("a");a.href="data:text/json,"+encodeURIComponent(JSON.stringify(DB));a.download="shopora_backup.json";a.click()}
+render("shop");
+</script></body></html>
